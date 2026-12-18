@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -16,8 +16,20 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CheckSquare, FolderPlus, LogOut, Pencil, Plus, Share2, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckSquare,
+  FolderPlus,
+  Loader2,
+  LogOut,
+  Pencil,
+  Plus,
+  Share2,
+  Trash2,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { friendlyError } from "@/lib/errors";
+import { useToday } from "@/lib/use-today";
 import {
   type FilterMode,
   type TodoItem,
@@ -39,13 +51,23 @@ interface Props {
 
 const FILTERS: FilterMode[] = ["all", "open", "done"];
 
+// 40px tap area on phones, compact on desktop
+const iconBtn =
+  "inline-flex h-10 w-10 items-center justify-center rounded-lg md:h-8 md:w-8";
+
 export default function TodoWorkspace({ user, initialLists, initialItems }: Props) {
   const router = useRouter();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
+  const today = useToday();
 
   const [lists, setLists] = useState<TodoList[]>(initialLists);
   const [items, setItems] = useState<TodoItem[]>(initialItems);
   const [selectedListId, setSelectedListId] = useState<string | null>(initialLists[0]?.id ?? null);
+
+  // On phones only one pane shows at a time
+  const [mobileView, setMobileView] = useState<"lists" | "tasks">("lists");
+  const mainRef = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
 
   const [newListName, setNewListName] = useState("");
   const [renamingListId, setRenamingListId] = useState<string | null>(null);
@@ -58,6 +80,14 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
   const [filter, setFilter] = useState<FilterMode>("all");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // In-flight flags (prevent double submits and show spinners)
+  const [creatingList, setCreatingList] = useState(false);
+  const [renamingBusy, setRenamingBusy] = useState(false);
+  const [deletingList, setDeletingList] = useState(false);
+  const [addingItem, setAddingItem] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -68,6 +98,32 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
   const visibleItems = filterAndSortItems(activeListItems, filter);
   const doneCount = activeListItems.filter((i) => i.is_done).length;
 
+  // When switching panes on a phone, jump to the top and move focus to the tasks
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0 });
+    if (mobileView === "tasks" && window.matchMedia("(max-width: 767px)").matches) {
+      mainRef.current?.focus({ preventScroll: true });
+    }
+  }, [mobileView]);
+
+  function markPending(id: string, on: boolean) {
+    setPendingIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  function selectList(id: string) {
+    setSelectedListId(id);
+    setMobileView("tasks");
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     router.push("/login");
@@ -77,6 +133,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
   // ------------------------------------------------------------- lists
   async function handleCreateList(e: React.FormEvent) {
     e.preventDefault();
+    if (creatingList) return;
     setErrorMsg(null);
     const clean = newListName.trim();
     if (!clean) {
@@ -84,30 +141,36 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
       return;
     }
 
+    setCreatingList(true);
     const { data, error } = await supabase
       .from("lists")
       .insert({ name: clean, owner_id: user.id })
       .select()
       .single();
+    setCreatingList(false);
 
     if (error || !data) {
-      setErrorMsg(error?.message ?? "Could not create the list. Try again.");
+      setErrorMsg(friendlyError(error?.message, "Could not create the list. Try again."));
       return;
     }
     setLists((prev) => [...prev, data]);
-    setSelectedListId(data.id);
+    selectList(data.id);
     setNewListName("");
   }
 
   async function handleRenameList(listId: string) {
+    if (renamingBusy) return;
+    setErrorMsg(null);
     const clean = renameDraft.trim();
     if (!clean) {
       setErrorMsg("A list needs a name.");
       return;
     }
+    setRenamingBusy(true);
     const { error } = await supabase.from("lists").update({ name: clean }).eq("id", listId);
+    setRenamingBusy(false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(friendlyError(error.message, "Could not rename the list. Try again."));
       return;
     }
     setLists((prev) => prev.map((l) => (l.id === listId ? { ...l, name: clean } : l)));
@@ -115,21 +178,29 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
   }
 
   async function handleDeleteList(list: TodoList) {
+    if (deletingList) return;
+    setErrorMsg(null);
+    setDeletingList(true);
     const { error } = await supabase.from("lists").delete().eq("id", list.id);
+    setDeletingList(false);
     setConfirmDeleteList(null);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(friendlyError(error.message, "Could not delete the list. Try again."));
       return;
     }
     const remaining = lists.filter((l) => l.id !== list.id);
     setLists(remaining);
     setItems((prev) => prev.filter((i) => i.list_id !== list.id));
-    if (selectedListId === list.id) setSelectedListId(remaining[0]?.id ?? null);
+    if (selectedListId === list.id) {
+      setSelectedListId(remaining[0]?.id ?? null);
+      setMobileView("lists");
+    }
   }
 
   // ------------------------------------------------------------- items
   async function handleAddItem(e: React.FormEvent) {
     e.preventDefault();
+    if (addingItem) return;
     setErrorMsg(null);
     if (!selectedListId) return;
     const clean = newItemTitle.trim();
@@ -141,6 +212,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
     const nextPos =
       activeListItems.length > 0 ? Math.max(...activeListItems.map((i) => i.position)) + 1 : 0;
 
+    setAddingItem(true);
     const { data, error } = await supabase
       .from("items")
       .insert({
@@ -151,9 +223,10 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
       })
       .select()
       .single();
+    setAddingItem(false);
 
     if (error || !data) {
-      setErrorMsg(error?.message ?? "Could not add the task. Try again.");
+      setErrorMsg(friendlyError(error?.message, "Could not add the task. Try again."));
       return;
     }
     setItems((prev) => [...prev, data]);
@@ -162,42 +235,58 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
   }
 
   async function handleToggleItem(item: TodoItem) {
+    if (pendingIds.has(item.id)) return;
+    setErrorMsg(null);
+    markPending(item.id, true);
     const nextDone = !item.is_done;
     setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, is_done: nextDone } : i)));
     const { error } = await supabase.from("items").update({ is_done: nextDone }).eq("id", item.id);
+    markPending(item.id, false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(friendlyError(error.message, "Could not update the task. Try again."));
       setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
     }
   }
 
   async function handleEditItem(id: string, title: string, dueDate: string | null) {
+    setErrorMsg(null);
+    markPending(id, true);
     const { error } = await supabase.from("items").update({ title, due_date: dueDate }).eq("id", id);
+    markPending(id, false);
     if (error) {
-      setErrorMsg(error.message);
-      return;
+      setErrorMsg(friendlyError(error.message, "Could not save your changes. Try again."));
+      return false;
     }
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, title, due_date: dueDate } : i)));
+    return true;
   }
 
   async function handleDeleteItem(id: string) {
+    if (pendingIds.has(id)) return;
+    setErrorMsg(null);
+    markPending(id, true);
     const snapshot = items;
     setItems((prev) => prev.filter((i) => i.id !== id));
     const { error } = await supabase.from("items").delete().eq("id", id);
+    markPending(id, false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(friendlyError(error.message, "Could not delete the task. Try again."));
       setItems(snapshot);
     }
   }
 
   async function handleClearCompleted() {
+    if (clearing) return;
     const completedIds = activeListItems.filter((i) => i.is_done).map((i) => i.id);
     if (completedIds.length === 0) return;
+    setErrorMsg(null);
+    setClearing(true);
     const snapshot = items;
     setItems((prev) => prev.filter((i) => !completedIds.includes(i.id)));
     const { error } = await supabase.from("items").delete().in("id", completedIds);
+    setClearing(false);
     if (error) {
-      setErrorMsg(error.message);
+      setErrorMsg(friendlyError(error.message, "Could not clear completed tasks. Try again."));
       setItems(snapshot);
     }
   }
@@ -209,6 +298,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
     const updates = reorderPositions(visibleItems, String(active.id), String(over.id));
     if (updates.length === 0) return;
 
+    setErrorMsg(null);
     const snapshot = items;
     const newPos = new Map(updates.map((u) => [u.id, u.position]));
     setItems((prev) =>
@@ -220,7 +310,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
     );
     const failed = results.find((r) => r.error);
     if (failed?.error) {
-      setErrorMsg(`Could not save the new order: ${failed.error.message}`);
+      setErrorMsg(friendlyError(failed.error.message, "Could not save the new order. Try again."));
       setItems(snapshot);
     }
   }
@@ -246,7 +336,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Log out</span>
@@ -259,7 +349,11 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
         <div role="alert" className="mx-auto mt-4 max-w-6xl px-4">
           <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
             <span>{errorMsg}</span>
-            <button type="button" onClick={() => setErrorMsg(null)} className="ml-3 text-xs underline">
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
+              className="ml-3 min-h-10 px-2 text-xs underline"
+            >
               Dismiss
             </button>
           </div>
@@ -267,8 +361,11 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
       )}
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 md:grid-cols-12">
-        {/* Lists */}
-        <aside aria-label="Your lists" className="space-y-4 md:col-span-4">
+        {/* Lists (hidden on phones while viewing tasks) */}
+        <aside
+          aria-label="Your lists"
+          className={`space-y-4 md:col-span-4 ${mobileView === "tasks" ? "hidden md:block" : ""}`}
+        >
           <form onSubmit={handleCreateList} className="flex gap-2">
             <label htmlFor="new-list-input" className="sr-only">
               New list name
@@ -278,16 +375,22 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
               type="text"
               value={newListName}
               maxLength={100}
+              disabled={creatingList}
               onChange={(e) => setNewListName(e.target.value)}
               placeholder="New list name"
-              className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900"
+              className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base placeholder:text-slate-500 focus:border-teal-600 focus:outline-none md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-900 dark:placeholder:text-slate-400"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+              disabled={creatingList}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
             >
-              <FolderPlus className="h-4 w-4" aria-hidden="true" />
-              <span>Add list</span>
+              {creatingList ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <FolderPlus className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{creatingList ? "Adding..." : "Add list"}</span>
             </button>
           </form>
 
@@ -305,7 +408,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                 return (
                   <div
                     key={list.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border p-3 ${
+                    className={`flex items-center justify-between gap-2 rounded-xl border p-2 pl-3 ${
                       isSelected
                         ? "border-teal-600 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/40"
                         : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
@@ -324,23 +427,26 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                           aria-label="List name"
                           value={renameDraft}
                           maxLength={100}
+                          disabled={renamingBusy}
                           onChange={(e) => setRenameDraft(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Escape") setRenamingListId(null);
                           }}
-                          className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800"
+                          className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-base md:py-1 md:text-sm dark:border-slate-700 dark:bg-slate-800"
                           autoFocus
                         />
                         <button
                           type="submit"
-                          className="rounded-lg bg-teal-700 px-2 py-1 text-xs font-medium text-white"
+                          disabled={renamingBusy}
+                          className="inline-flex h-10 items-center rounded-lg bg-teal-700 px-3 text-xs font-medium text-white disabled:opacity-60 md:h-8"
                         >
-                          Save
+                          {renamingBusy ? "Saving..." : "Save"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingListId(null)}
-                          className="rounded-lg border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
+                          disabled={renamingBusy}
+                          className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-3 text-xs md:h-8 dark:border-slate-700"
                         >
                           Cancel
                         </button>
@@ -349,9 +455,9 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                       <>
                         <button
                           type="button"
-                          onClick={() => setSelectedListId(list.id)}
+                          onClick={() => selectList(list.id)}
                           aria-current={isSelected ? "true" : undefined}
-                          className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                          className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 text-left"
                         >
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-semibold">{list.name}</span>
@@ -366,15 +472,15 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                           </span>
                         </button>
 
-                        <div className="flex shrink-0 items-center gap-0.5">
+                        <div className="flex shrink-0 items-center">
                           {isOwner && (
                             <button
                               type="button"
                               onClick={() => setShareTargetList(list)}
                               aria-label={`Share "${list.name}"`}
-                              className="rounded p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-teal-700 dark:hover:bg-slate-800"
+                              className={`${iconBtn} text-slate-500 hover:bg-slate-200/70 hover:text-teal-700 dark:text-slate-400 dark:hover:bg-slate-800`}
                             >
-                              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Share2 className="h-4 w-4" aria-hidden="true" />
                             </button>
                           )}
                           <button
@@ -384,18 +490,18 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                               setRenameDraft(list.name);
                             }}
                             aria-label={`Rename "${list.name}"`}
-                            className="rounded p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:hover:bg-slate-800"
+                            className={`${iconBtn} text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800`}
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
                           </button>
                           {isOwner && (
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteList(list)}
                               aria-label={`Delete "${list.name}"`}
-                              className="rounded p-1.5 text-slate-500 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950/50"
+                              className={`${iconBtn} text-slate-500 hover:bg-red-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/50`}
                             >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
                           )}
                         </div>
@@ -408,8 +514,13 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
           </nav>
         </aside>
 
-        {/* Items */}
-        <main id="main" tabIndex={-1} className="md:col-span-8">
+        {/* Items (hidden on phones while viewing the list of lists) */}
+        <main
+          id="main"
+          ref={mainRef}
+          tabIndex={-1}
+          className={`outline-none md:col-span-8 ${mobileView === "lists" ? "hidden md:block" : ""}`}
+        >
           {!activeList ? (
             <div className="flex h-64 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
               <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -417,7 +528,16 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
               </p>
             </div>
           ) : (
-            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs md:p-5 dark:border-slate-800 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setMobileView("lists")}
+                className="-mb-1 inline-flex h-10 items-center gap-1.5 rounded-lg text-sm font-medium text-teal-700 hover:underline md:hidden dark:text-teal-400"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                All lists
+              </button>
+
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
                 <div className="min-w-0">
                   <h1 className="truncate text-xl font-bold">{activeList.name}</h1>
@@ -438,7 +558,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                         type="button"
                         onClick={() => setFilter(mode)}
                         aria-pressed={filter === mode}
-                        className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize ${
+                        className={`min-h-9 rounded-md px-3 py-1 text-xs font-medium capitalize md:min-h-0 md:px-2.5 ${
                           filter === mode
                             ? "bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white"
                             : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -453,8 +573,10 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                     <button
                       type="button"
                       onClick={handleClearCompleted}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      disabled={clearing}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-60 md:min-h-0 md:py-1.5 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
+                      {clearing && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                       Clear completed
                     </button>
                   )}
@@ -470,9 +592,10 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                   type="text"
                   value={newItemTitle}
                   maxLength={300}
+                  disabled={addingItem}
                   onChange={(e) => setNewItemTitle(e.target.value)}
                   placeholder="Add a task"
-                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base placeholder:text-slate-500 focus:border-teal-600 focus:outline-none md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:placeholder:text-slate-400"
                 />
                 <label htmlFor="new-item-due" className="sr-only">
                   Due date (optional)
@@ -481,15 +604,21 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                   id="new-item-due"
                   type="date"
                   value={newItemDue}
+                  disabled={addingItem}
                   onChange={(e) => setNewItemDue(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-700 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                  disabled={addingItem}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 md:py-2"
                 >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>Add task</span>
+                  {addingItem ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{addingItem ? "Adding..." : "Add task"}</span>
                 </button>
               </form>
 
@@ -515,6 +644,8 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                         <SortableItemRow
                           key={item.id}
                           item={item}
+                          today={today}
+                          pending={pendingIds.has(item.id)}
                           onToggle={handleToggleItem}
                           onEdit={handleEditItem}
                           onDelete={handleDeleteItem}
@@ -532,7 +663,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
       {confirmDeleteList && (
         <Modal
           titleId="delete-dialog-title"
-          onClose={() => setConfirmDeleteList(null)}
+          onClose={() => (deletingList ? undefined : setConfirmDeleteList(null))}
           maxWidth="max-w-sm"
         >
           <h2 id="delete-dialog-title" className="text-base font-bold">
@@ -545,17 +676,20 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
             <button
               type="button"
               onClick={() => setConfirmDeleteList(null)}
+              disabled={deletingList}
               autoFocus
-              className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-sm font-medium dark:border-slate-700"
+              className="min-h-10 rounded-lg border border-slate-300 px-3.5 py-1.5 text-sm font-medium dark:border-slate-700"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={() => handleDeleteList(confirmDeleteList)}
-              className="rounded-lg bg-red-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-red-700"
+              disabled={deletingList}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
             >
-              Delete list
+              {deletingList && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {deletingList ? "Deleting..." : "Delete list"}
             </button>
           </div>
         </Modal>

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   countOpenItems,
   filterAndSortItems,
+  formatDueDate,
+  isDueToday,
   isItemOverdue,
   reorderPositions,
   todayLocalIso,
@@ -51,6 +53,43 @@ describe("isItemOverdue", () => {
   });
 });
 
+describe("isDueToday", () => {
+  it("flags open items due today", () => {
+    expect(isDueToday(item({ id: "a", due_date: "2026-12-10" }), "2026-12-10")).toBe(true);
+  });
+  it("ignores done items", () => {
+    expect(
+      isDueToday(item({ id: "b", is_done: true, due_date: "2026-12-10" }), "2026-12-10")
+    ).toBe(false);
+  });
+  it("ignores overdue, future and undated items", () => {
+    expect(isDueToday(item({ id: "c", due_date: "2026-12-01" }), "2026-12-10")).toBe(false);
+    expect(isDueToday(item({ id: "d", due_date: "2026-12-20" }), "2026-12-10")).toBe(false);
+    expect(isDueToday(item({ id: "e" }), "2026-12-10")).toBe(false);
+  });
+  it("is never both overdue and due today", () => {
+    const t = item({ id: "f", due_date: "2026-12-10" });
+    expect(isItemOverdue(t, "2026-12-10") && isDueToday(t, "2026-12-10")).toBe(false);
+  });
+});
+
+describe("formatDueDate", () => {
+  it("formats a date in the current year without the year", () => {
+    expect(formatDueDate("2026-12-09", "2026-12-18")).toBe("Dec 9");
+  });
+  it("does not zero-pad the day", () => {
+    expect(formatDueDate("2026-03-05", "2026-12-18")).toBe("Mar 5");
+  });
+  it("adds the year when it differs from the current year", () => {
+    expect(formatDueDate("2027-01-05", "2026-12-18")).toBe("Jan 5, 2027");
+    expect(formatDueDate("2025-11-30", "2026-12-18")).toBe("Nov 30, 2025");
+  });
+  it("returns the input unchanged for malformed dates", () => {
+    expect(formatDueDate("nonsense", "2026-12-18")).toBe("nonsense");
+    expect(formatDueDate("2026-13-01", "2026-12-18")).toBe("2026-13-01");
+  });
+});
+
 describe("filterAndSortItems", () => {
   it("filters by open and done", () => {
     expect(filterAndSortItems(sample, "open").map((i) => i.id)).toEqual(["3", "1"]);
@@ -95,5 +134,8 @@ describe("reorderPositions", () => {
 describe("todayLocalIso", () => {
   it("formats as YYYY-MM-DD", () => {
     expect(todayLocalIso(new Date(2026, 11, 9))).toBe("2026-12-09");
+  });
+  it("pads single-digit months and days", () => {
+    expect(todayLocalIso(new Date(2026, 0, 5))).toBe("2026-01-05");
   });
 });
