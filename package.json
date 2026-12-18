@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Vertex Tasks: a secure multi-user to-do app built by Vertex Labs for the ATF AI Challenge 2026 warm-up.",
-  "engines": { "node": ">=20.9.0" },
+  "engines": { "node": ">=22.0.0" },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
