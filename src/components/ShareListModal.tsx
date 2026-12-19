@@ -17,7 +17,7 @@ interface Collaborator {
 }
 
 export default function ShareListModal({ listId, listName, onClose }: Props) {
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
   const [email, setEmail] = useState("");
   const [people, setPeople] = useState<Collaborator[]>([]);
   const [status, setStatus] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
@@ -42,6 +42,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
 
   async function handleShare(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setStatus(null);
     const target = email.trim().toLowerCase();
     if (!target) {
@@ -83,7 +84,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -99,7 +100,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="teammate@example.com"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base placeholder:text-slate-500 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
         />
         {status && (
           <p
@@ -117,7 +118,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-teal-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
+            className="min-h-10 rounded-lg bg-teal-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-60"
           >
             {submitting ? "Sharing..." : "Share list"}
           </button>
@@ -138,7 +139,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
                   type="button"
                   onClick={() => handleRemove(p.share_id)}
                   aria-label={`Remove access for ${p.email}`}
-                  className="ml-2 shrink-0 text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+                  className="ml-2 min-h-10 shrink-0 px-2 text-xs font-medium text-red-600 hover:underline dark:text-red-400"
                 >
                   Remove
                 </button>

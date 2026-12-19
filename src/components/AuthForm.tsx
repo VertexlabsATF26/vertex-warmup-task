@@ -15,7 +15,7 @@ const providers = (process.env.NEXT_PUBLIC_OAUTH_PROVIDERS ?? "")
   .filter((p): p is Provider => p === "google" || p === "github");
 
 const inputClass =
-  "w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
+  "w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -276,7 +276,7 @@ export default function AuthForm({ initialError }: { initialError?: string }) {
         <>
           <div className="my-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-            <span className="text-xs text-slate-400">or continue with</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">or continue with</span>
             <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
           </div>
           <div className={`grid gap-3 ${providers.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
