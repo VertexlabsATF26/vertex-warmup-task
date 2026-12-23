@@ -37,6 +37,25 @@ export function isItemOverdue(
   return item.due_date < todayIso;
 }
 
+/** True for open items that are due today (not yet overdue). */
+export function isDueToday(
+  item: Pick<TodoItem, "is_done" | "due_date">,
+  todayIso: string = todayLocalIso()
+): boolean {
+  if (item.is_done || !item.due_date) return false;
+  return item.due_date === todayIso;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-09" -> "Dec 9" (adds the year when it isn't the current year). */
+export function formatDueDate(iso: string, todayIso: string = todayLocalIso()): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d || m < 1 || m > 12) return iso;
+  const label = `${MONTHS[m - 1]} ${d}`;
+  return String(y) === todayIso.slice(0, 4) ? label : `${label}, ${y}`;
+}
+
 /** Filters by All / Open / Done, with open items first, then by position. */
 export function filterAndSortItems(items: TodoItem[], filter: FilterMode): TodoItem[] {
   const filtered = items.filter((item) => {

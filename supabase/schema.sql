@@ -251,3 +251,17 @@ create policy "Delete items in accessible lists" on public.items
 
 -- Anonymous (signed-out) visitors get no table access at all
 revoke all on public.profiles, public.lists, public.list_shares, public.items from anon;
+
+
+create or replace function public.health_ping()
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select (select count(*) from public.profiles) >= 0;
+$$;
+
+revoke execute on function public.health_ping() from public;
+grant execute on function public.health_ping() to anon, authenticated;
