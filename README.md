@@ -1,105 +1,239 @@
+
 # Vertex Tasks
 
-A secure, multi-user to-do list web app built by **Vertex Labs** for the ATF AI Challenge 2026 warm-up exercise.
+Vertex Tasks is a multi-user to-do list web application built by **Vertex Labs** for the ATF AI Challenge 2026 warm-up exercise.
 
-- **Live app:** https://vertex-warmup-task-deta.vercel.app/
-- **Test account:** `judge.demo@vertexlabs.dev` / `<DEMO_PASSWORD>` (has three lists with a mix of open, done and overdue items)
+Users can create an account, manage their personal task lists, track completed tasks and access their data from different devices. The application also supports optional list sharing and other productivity features.
 
-## What was built
+- **Live application:** https://vertex-warmup-task-deta.vercel.app/
+- **Repository:** https://github.com/VertexlabsATF26/vertex-warmup-task
 
-**Accounts and sessions**
-- Sign up, log in and log out with email and password. Passwords are handled and hashed by Supabase Auth, never stored in plain text.
-- The session is stored in cookies and refreshed by a server-side proxy, so it survives page refreshes until you log out or it expires. The proxy and server-rendered pages send signed-out visitors to `/login`.
-- Clear messages for empty fields, invalid emails, wrong credentials and duplicate accounts.
+## Test account
 
-**Lists and tasks**
-- Create, rename and delete lists (deleting asks for confirmation).
-- Add, edit, tick/untick and delete tasks. Done tasks are struck through and moved to the bottom.
-- Each list shows how many tasks are still open.
+The application includes a prepared demo account with sample lists and a mixture of completed, open and overdue tasks.
 
-**Data and security**
-- Everything is stored in PostgreSQL (Supabase), so it follows you across browsers and devices.
-- Row-Level Security is enforced in the database. A user can only read or change their own lists and tasks (plus lists another user has explicitly shared with them), even when editing URLs or calling the API directly.
-- No secrets are committed. Only the public anon key is used in the browser.
-- Security headers are set on every response (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+- **Email:** `judge.demo@vertexlabs.dev`
+- **Password:** Supplied separately.
 
-**Phone and desktop**
-- On phones, one pane shows at a time: pick a list, see its tasks, and use "All lists" to go back. On desktop both panes show side by side.
-- Large tap targets (40px) on phones and 16px inputs so the page doesn't zoom when you type.
-- Buttons show a loading state and are disabled while a request is running, which prevents double submits.
-- Friendly error messages, plus loading, error and "page not found" screens.
+The password is set by the team when the demo account is created or reset. It is not hardcoded in the source code.
 
-**Stretch goals included**
-1. Due dates, with a "Due today" badge and highlighted overdue tasks
-2. Drag-and-drop reordering (mouse, touch and keyboard), saved to the database
-3. All / Open / Done filter and a "Clear completed" button
-4. Password reset by email, plus optional Google and GitHub sign-in
-5. Share a list with another user by email (owner can see and remove access)
-6. Automated tests, lint, type-check and build on every push (GitHub Actions)
-7. Accessibility: keyboard use, screen-reader labels, visible focus, skip link, native dialogs, readable text contrast
-8. Dark mode that remembers your choice with no flash on load
+## Features
 
-## Stack and hosting
+### Authentication
+- Register with an email address and password.
+- Sign in and sign out.
+- Persistent sessions using Supabase authentication cookies.
+- Password reset by email.
+- Clear validation and error messages for missing fields, invalid email addresses, incorrect credentials and duplicate accounts.
+- Optional Google and GitHub sign-in when configured.
 
-| Part | Choice |
+### Task lists
+- Create new lists.
+- Rename existing lists.
+- Delete lists with a confirmation step.
+- View personal lists and lists explicitly shared with the user.
+- See the number of open tasks in each list.
+
+### Tasks
+- Add, edit and delete tasks.
+- Mark tasks as completed or reopen them.
+- Completed tasks are visually distinguished and displayed below open tasks.
+- Set due dates.
+- Identify tasks that are due today or overdue.
+- Reorder tasks using drag and drop.
+- Filter tasks by All, Open and Done.
+- Clear completed tasks.
+
+### List sharing
+- Share a list with another registered user by email.
+- View people who have access to a list.
+- Remove a collaborator's access.
+- Shared users can access the lists and tasks that have been shared with them.
+
+### User experience and accessibility
+- Responsive layouts for phones and desktop browsers.
+- Dark mode with a saved theme preference.
+- Keyboard support for task reordering.
+- Screen-reader labels and visible focus states.
+- Loading indicators and feedback during actions.
+
+## Technology stack
+
+| Area | Technology |
 |---|---|
-| App | Next.js (App Router), React, TypeScript |
-| Styling | Tailwind CSS, self-hosted Plus Jakarta Sans font |
-| Auth and database | Supabase (Auth + PostgreSQL + Row-Level Security) |
+| Framework | Next.js 16 (App Router) |
+| Frontend | React 19 and TypeScript |
+| Styling | Tailwind CSS 4 |
+| Authentication | Supabase Auth |
+| Database | Supabase PostgreSQL |
+| Database security | PostgreSQL Row-Level Security (RLS) |
 | Drag and drop | dnd-kit |
-| Tests / CI | Vitest, GitHub Actions |
-| Hosting | Vercel (HTTPS) |
-| Uptime | A daily GitHub Action pings `/api/health`, which runs one database query so the free Supabase project is not paused for inactivity |
+| Icons | Lucide React |
+| Testing | Vitest |
+| Code quality | ESLint and TypeScript |
+| Continuous integration | GitHub Actions |
+| Hosting | Vercel |
 
-## Run it locally
+## Data security
 
-Requires Node.js 22 or newer and a free Supabase project.
+Application data is stored in Supabase PostgreSQL rather than only in the browser.
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. In Supabase, open **SQL Editor**, paste the contents of `supabase/schema.sql` and run it.
-3. Copy the example env file and fill in your project URL and anon key (Supabase: **Project Settings > API**):
-   ```bash
-   cp .env.example .env.local
-   ```
-4. For easy testing, open **Authentication > Providers > Email** and turn off **Confirm email**.
-5. In **Authentication > URL Configuration**, set Site URL to `http://localhost:3000` and add `http://localhost:3000/**` to Redirect URLs.
-6. Start the app:
-   ```bash
-   npm run dev
-   ```
-   Open http://localhost:3000.
+Row-Level Security policies protect the database tables:
+- Users can access their own lists and tasks.
+- Users can access another person's lists only when those lists have been explicitly shared with them.
+- Only list owners can delete their lists.
+- Signed-out visitors do not receive access to application data.
+- Anonymous access to the application data tables is revoked.
 
-Other commands: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`.
+Passwords are managed by Supabase Auth and are not stored as plain text by the application.
 
-### Optional: Google and GitHub sign-in
-Enable the provider in **Authentication > Providers**, add its client ID and secret, then set `NEXT_PUBLIC_OAUTH_PROVIDERS=github,google` (only the ones you enabled). Buttons are hidden when this is empty.
+The service-role key is used only by the local demo seeding script. It must never be exposed in client-side code, committed to Git or added to Vercel environment variables.
 
-### Create the test account
-Put `SUPABASE_SERVICE_ROLE_KEY` (Supabase: **Project Settings > API**) and a `DEMO_PASSWORD` in `.env.local`, then run:
+## Run locally
+
+### Requirements
+
+- Node.js 22 or newer
+- npm
+- A Supabase project
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/VertexlabsATF26/vertex-warmup-task.git
+cd vertex-warmup-task
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Set up Supabase
+
+Create a Supabase project.
+
+Open the Supabase **SQL Editor**, copy the contents of `supabase/schema.sql` and run the SQL.
+
+This creates the required database tables, triggers, functions, indexes and Row-Level Security policies.
+
+### 4. Configure environment variables
+
+Copy the example environment file:
+
+```bash
+cp .env.example .env.local
+```
+
+Add your Supabase project URL and anon key to `.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_OAUTH_PROVIDERS=
+```
+
+You can find the Supabase URL and anon key under **Project Settings > API**.
+
+For easier local testing, you can disable email confirmation under **Authentication > Providers > Email** in Supabase.
+
+Under **Authentication > URL Configuration**, configure:
+
+- Site URL: `http://localhost:3000`
+- Redirect URL: `http://localhost:3000/**`
+
+### 5. Start the development server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## Available commands
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Build the production application |
+| `npm start` | Start the production server |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Check TypeScript types |
+| `npm test` | Run automated tests |
+| `npm run seed` | Create or reset the demo account and sample data |
+
+## Create or reset the demo account
+
+The repository includes `scripts/seed-demo.mjs` to prepare the demo account.
+
+To use it, add the following values to your local `.env.local` file:
+
+```env
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
+DEMO_EMAIL=judge.demo@vertexlabs.dev
+DEMO_PASSWORD=choose-a-password-for-the-demo-account
+```
+
+The script uses `judge.demo@vertexlabs.dev` by default if `DEMO_EMAIL` is not supplied.
+
+Run:
+
 ```bash
 npm run seed
 ```
-This creates or resets `judge.demo@vertexlabs.dev` with sample lists. The service-role key bypasses all security rules: keep it in `.env.local` only, never in Git or Vercel.
 
-## Deploy
+The script creates the account if it does not exist. If it already exists, the script updates its password and confirms the email address.
 
-1. Push the repo to GitHub.
-2. Import it in Vercel and add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (and `NEXT_PUBLIC_OAUTH_PROVIDERS` if used). Set the Node.js version to 22.x.
-3. After the first deploy, add your Vercel URL to Supabase **Authentication > URL Configuration** (Site URL and `https://your-app.vercel.app/**` in Redirect URLs).
-4. The keep-alive workflow in `.github/workflows/keep-alive.yml` pings the live URL daily. Update the URL in that file if your domain changes.
+It then deletes the existing lists owned by that demo account and recreates the sample lists and tasks.
 
-## Team workflow
+**Important:** Running the seed script resets the demo account's lists and tasks. Do not run it if you need to preserve existing demo data.
 
-Changes go through pull requests that the team lead reviews, and CI must be green before merging. See `CONTRIBUTING.md`.
+The password you choose in `.env.local` is the password to provide with the assessment submission. Do not commit `.env.local` or the service-role key to the repository.
+
+## Deployment
+
+The application is hosted on Vercel.
+
+To deploy your own copy:
+
+1. Push the repository to GitHub.
+2. Import the repository into Vercel.
+3. Add the required environment variables:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SITE_URL`
+   - `NEXT_PUBLIC_OAUTH_PROVIDERS` (only if using social sign-in).
+4. Deploy the application.
+5. Add your deployed HTTPS URL to Supabase under **Authentication > URL Configuration** as the Site URL and an allowed redirect URL.
+
+The repository also includes GitHub Actions workflows:
+
+- **CI:** Runs installation, linting, type-checking, tests and a production build on pushes to `main` and pull requests.
+- **Keep alive:** Sends a daily request to the application's health endpoint to help prevent inactivity-related pauses on the free Supabase project.
+
+If the deployment domain changes, update the URL in `.github/workflows/keep-alive.yml`.
 
 ## Known issues and limitations
 
-- Sharing needs the other person to already have an account. Shared lists also appear in the recipient's list view (marked "Shared with you"). The test account has no shared lists, so it only shows its own.
-- Shared lists update when the page is refreshed (no live sync between users yet).
-- Email confirmation and password reset rely on Supabase's built-in email sender, which has low sending limits on the free tier.
-- Dates use the browser's local time zone when deciding what is overdue or due today.
-- Reordering saves each moved task separately, so a lost connection mid-drag can leave a partly saved order. Refreshing shows what was saved.
-- The share dialog tells the owner whether an email has an account, which is a deliberate trade-off for a simple sharing flow.
+- List sharing requires the recipient to have an existing Vertex Tasks account.
+- Shared lists do not update in real time for other users; refreshing the page retrieves the latest data.
+- Email confirmation and password reset depend on Supabase email delivery limits.
+- Due dates and overdue indicators use the browser's local time zone.
+- Task reordering saves position changes individually. If the connection is interrupted during a reorder, some changes may not be saved.
+- The sharing process can indicate whether an account exists for an entered email address.
+
+## Team workflow
+
+The team uses feature branches and pull requests for changes. Pull requests are reviewed before merging into `main`.
+
+Before submitting changes, run:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
