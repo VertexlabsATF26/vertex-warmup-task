@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -53,11 +53,11 @@ const FILTERS: FilterMode[] = ["all", "open", "done"];
 
 // 40px tap area on phones, compact on desktop
 const iconBtn =
-  "inline-flex h-10 w-10 items-center justify-center rounded-lg md:h-8 md:w-8";
+  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg md:h-8 md:w-8";
 
 export default function TodoWorkspace({ user, initialLists, initialItems }: Props) {
   const router = useRouter();
-  const [supabase] = useState(() => createClient());
+  const supabase = useMemo(() => createClient(), []);
   const today = useToday();
 
   const [lists, setLists] = useState<TodoList[]>(initialLists);
@@ -317,26 +317,26 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
 
   // ------------------------------------------------------------ render
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-hidden">
       <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white">
               <CheckSquare className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div className="leading-tight">
-              <span className="block text-base font-bold">Vertex Tasks</span>
-              <span className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+            <div className="min-w-0 leading-tight">
+              <span className="block truncate text-base font-bold">Vertex Tasks</span>
+              <span className="hidden truncate text-xs text-slate-500 sm:block dark:text-slate-400">
                 Signed in as {user.email}
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 sm:px-3 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Log out</span>
@@ -346,13 +346,13 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
       </header>
 
       {errorMsg && (
-        <div role="alert" className="mx-auto mt-4 max-w-6xl px-4">
-          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
-            <span>{errorMsg}</span>
+        <div role="alert" className="mx-auto mt-4 max-w-6xl px-3 sm:px-4">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300">
+            <span className="min-w-0">{errorMsg}</span>
             <button
               type="button"
               onClick={() => setErrorMsg(null)}
-              className="ml-3 min-h-10 px-2 text-xs underline"
+              className="min-h-10 shrink-0 whitespace-nowrap px-2 text-xs underline"
             >
               Dismiss
             </button>
@@ -360,13 +360,13 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
         </div>
       )}
 
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 md:grid-cols-12">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-3 py-6 sm:px-4 md:grid-cols-12">
         {/* Lists (hidden on phones while viewing tasks) */}
         <aside
           aria-label="Your lists"
-          className={`space-y-4 md:col-span-4 ${mobileView === "tasks" ? "hidden md:block" : ""}`}
+          className={`min-w-0 space-y-4 md:col-span-4 ${mobileView === "tasks" ? "hidden md:block" : ""}`}
         >
-          <form onSubmit={handleCreateList} className="flex gap-2">
+          <form onSubmit={handleCreateList} className="flex min-w-0 items-stretch gap-2">
             <label htmlFor="new-list-input" className="sr-only">
               New list name
             </label>
@@ -383,7 +383,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
             <button
               type="submit"
               disabled={creatingList}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-3 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 sm:px-3.5 md:py-2"
             >
               {creatingList ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -408,7 +408,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                 return (
                   <div
                     key={list.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border p-2 pl-3 ${
+                    className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border p-2 pl-3 ${
                       isSelected
                         ? "border-teal-600 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/40"
                         : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
@@ -416,7 +416,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                   >
                     {renamingListId === list.id ? (
                       <form
-                        className="flex flex-1 items-center gap-1.5"
+                        className="flex min-w-0 flex-1 items-center gap-1.5"
                         onSubmit={(e) => {
                           e.preventDefault();
                           void handleRenameList(list.id);
@@ -438,7 +438,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                         <button
                           type="submit"
                           disabled={renamingBusy}
-                          className="inline-flex h-10 items-center rounded-lg bg-teal-700 px-3 text-xs font-medium text-white disabled:opacity-60 md:h-8"
+                          className="inline-flex h-10 shrink-0 items-center rounded-lg bg-teal-700 px-3 text-xs font-medium text-white disabled:opacity-60 md:h-8"
                         >
                           {renamingBusy ? "Saving..." : "Save"}
                         </button>
@@ -446,7 +446,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                           type="button"
                           onClick={() => setRenamingListId(null)}
                           disabled={renamingBusy}
-                          className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-3 text-xs md:h-8 dark:border-slate-700"
+                          className="inline-flex h-10 shrink-0 items-center rounded-lg border border-slate-300 px-3 text-xs md:h-8 dark:border-slate-700"
                         >
                           Cancel
                         </button>
@@ -519,12 +519,12 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
           id="main"
           ref={mainRef}
           tabIndex={-1}
-          className={`outline-none md:col-span-8 ${mobileView === "lists" ? "hidden md:block" : ""}`}
+          className={`min-w-0 outline-none md:col-span-8 ${mobileView === "lists" ? "hidden md:block" : ""}`}
         >
           {!activeList ? (
             <div className="flex h-64 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Pick a list on the left, or create one, to start adding tasks.
+                Pick a list, or create one, to start adding tasks.
               </p>
             </div>
           ) : (
@@ -595,7 +595,7 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                   disabled={addingItem}
                   onChange={(e) => setNewItemTitle(e.target.value)}
                   placeholder="Add a task"
-                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base placeholder:text-slate-500 focus:border-teal-600 focus:outline-none md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:placeholder:text-slate-400"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base placeholder:text-slate-500 focus:border-teal-600 focus:outline-none md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:placeholder:text-slate-400"
                 />
                 <label htmlFor="new-item-due" className="sr-only">
                   Due date (optional)
@@ -606,12 +606,12 @@ export default function TodoWorkspace({ user, initialLists, initialItems }: Prop
                   value={newItemDue}
                   disabled={addingItem}
                   onChange={(e) => setNewItemDue(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-700 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-700 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 />
                 <button
                   type="submit"
                   disabled={addingItem}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 md:py-2"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60 md:py-2"
                 >
                   {addingItem ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
