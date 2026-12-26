@@ -190,7 +190,7 @@ It then deletes the existing lists owned by that demo account and recreates the 
 
 **Important:** Running the seed script resets the demo account's lists and tasks. Do not run it if you need to preserve existing demo data.
 
-The password you choose in `.env.local` is the password to provide with the assessment submission. Do not commit `.env.local` or the service-role key to the repository.
+Do not commit `.env.local` or the service-role key to the repository.
 
 ## Deployment
 
