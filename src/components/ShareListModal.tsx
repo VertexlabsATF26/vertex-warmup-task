@@ -22,6 +22,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
   const [people, setPeople] = useState<Collaborator[]>([]);
   const [status, setStatus] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   // Used to refresh the list after sharing
   const loadPeople = useCallback(async () => {
@@ -65,7 +66,11 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
   }
 
   async function handleRemove(shareId: string) {
+    if (removingId) return;
+    setStatus(null);
+    setRemovingId(shareId);
     const { error } = await supabase.from("list_shares").delete().eq("id", shareId);
+    setRemovingId(null);
     if (error) {
       setStatus({ type: "err", msg: error.message });
       return;
@@ -75,16 +80,19 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
 
   return (
     <Modal titleId="share-modal-title" onClose={onClose}>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 id="share-modal-title" className="flex items-center gap-2 text-base font-bold">
-          <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          Share &ldquo;{listName}&rdquo;
+      <div className="mb-4 flex items-start justify-between gap-2">
+        <h2
+          id="share-modal-title"
+          className="flex min-w-0 items-start gap-2 break-words text-base font-bold"
+        >
+          <Users className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" aria-hidden="true" />
+          <span className="min-w-0">Share &ldquo;{listName}&rdquo;</span>
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -100,7 +108,7 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="teammate@example.com"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base placeholder:text-slate-500 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
+          className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base placeholder:text-slate-500 md:py-2 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
         />
         {status && (
           <p
@@ -132,16 +140,17 @@ export default function ShareListModal({ listId, listName, onClose }: Props) {
             {people.map((p) => (
               <li
                 key={p.share_id}
-                className="flex items-center justify-between rounded-lg px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                className="flex min-w-0 items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60"
               >
-                <span className="truncate">{p.email}</span>
+                <span className="min-w-0 truncate">{p.email}</span>
                 <button
                   type="button"
-                  onClick={() => handleRemove(p.share_id)}
+                  disabled={removingId === p.share_id}
+                  onClick={() => void handleRemove(p.share_id)}
                   aria-label={`Remove access for ${p.email}`}
-                  className="ml-2 min-h-10 shrink-0 px-2 text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+                  className="min-h-10 shrink-0 whitespace-nowrap px-2 text-xs font-medium text-red-600 hover:underline disabled:opacity-60 dark:text-red-400"
                 >
-                  Remove
+                  {removingId === p.share_id ? "Removing..." : "Remove"}
                 </button>
               </li>
             ))}
