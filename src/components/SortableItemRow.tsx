@@ -70,7 +70,7 @@ export default function SortableItemRow({ item, today, pending, onToggle, onEdit
       ref={setNodeRef}
       style={style}
       aria-busy={pending}
-      className={`flex items-center justify-between gap-1 rounded-xl border p-2 md:gap-3 md:p-3 ${tone} ${
+      className={`flex min-w-0 items-center justify-between gap-1 rounded-xl border p-2 md:gap-3 md:p-3 ${tone} ${
         pending ? "opacity-70" : ""
       } ${isDragging ? "relative z-10 shadow-lg ring-2 ring-teal-600" : ""}`}
     >
@@ -80,12 +80,12 @@ export default function SortableItemRow({ item, today, pending, onToggle, onEdit
           {...attributes}
           {...listeners}
           aria-label={`Reorder "${item.title}". Press space, then use arrow keys.`}
-          className="inline-flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing md:h-8 md:w-7 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="inline-flex h-10 w-7 shrink-0 cursor-grab select-none touch-none items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing md:h-8 md:w-7 dark:text-slate-400 dark:hover:bg-slate-800"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
 
-        <span className="flex h-10 w-8 shrink-0 items-center justify-center">
+        <span className="flex h-10 w-7 shrink-0 items-center justify-center md:w-8">
           <input
             id={`check-${item.id}`}
             type="checkbox"
@@ -98,7 +98,7 @@ export default function SortableItemRow({ item, today, pending, onToggle, onEdit
         </span>
 
         {editing ? (
-          <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             <input
               type="text"
               aria-label="Item text"
@@ -110,7 +110,7 @@ export default function SortableItemRow({ item, today, pending, onToggle, onEdit
                 if (e.key === "Enter") void saveEdit();
                 if (e.key === "Escape") setEditing(false);
               }}
-              className="min-w-[160px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base md:py-1 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base md:py-1 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               autoFocus
             />
             <input
@@ -119,30 +119,32 @@ export default function SortableItemRow({ item, today, pending, onToggle, onEdit
               value={draftDue}
               disabled={saving}
               onChange={(e) => setDraftDue(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-base md:py-1 md:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-base md:py-1 md:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
-            <button
-              type="button"
-              onClick={() => void saveEdit()}
-              disabled={saving}
-              aria-label="Save changes"
-              className={`${iconBtn} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60`}
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Check className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              disabled={saving}
-              aria-label="Cancel editing"
-              className={`${iconBtn} border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void saveEdit()}
+                disabled={saving}
+                aria-label="Save changes"
+                className={`${iconBtn} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-60`}
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                disabled={saving}
+                aria-label="Cancel editing"
+                className={`${iconBtn} border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         ) : (
           <div className="min-w-0 flex-1">
@@ -158,10 +160,12 @@ export default function SortableItemRow({ item, today, pending, onToggle, onEdit
             </label>
             {item.due_date && (
               <span
-                className={`mt-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${badgeTone}`}
+                className={`mt-1 inline-flex max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${badgeTone}`}
               >
-                <Calendar className="h-3 w-3" aria-hidden="true" />
-                <time dateTime={item.due_date}>{dueLabel}</time>
+                <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <time dateTime={item.due_date} className="truncate">
+                  {dueLabel}
+                </time>
               </span>
             )}
           </div>
